@@ -1,0 +1,45 @@
+name: Publish institute website to Netlify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netlify-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare the static website
+        shell: python
+        run: |
+          from pathlib import Path
+          import shutil
+          source = Path.cwd()
+          stage = source / 'netlify-publish'
+          dist = stage / 'dist'
+          dist.mkdir(parents=True)
+          shutil.copytree(source / 'assets', dist / 'assets')
+          for file in source.iterdir():
+              if file.is_file() and file.suffix.lower() in ['.html', '.txt', '.xml', '.json', '.ico', '.webmanifest']:
+                  shutil.copy2(file, dist / file.name)
+          index = dist / 'index.html'
+          index.write_text(index.read_text().replace('https://ecocardio.org/', 'https://ecocardio-yemen.netlify.app/'))
+          (stage / 'netlify.toml').write_text('"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n\n[build]\n  publish = "dist"\n')
+          (stage / '.gitignore').write_text('.netlify/\nnode_modules/\n')
+      - name: Publish using Netlify's official deployment tool
+        working-directory: netlify-publish
+        env:
+          NETLIFY_MCP_PROXY: ${{ secrets.CODEX_NETLIFY_PUBLISH_PROXY }}
+        run: |
+          test -n "$NETLIFY_MCP_PROXY"
+          npx -y @netlify/mcp@1.23.0 --site-id 6fe70635-255c-4392-b687-798f122eea9f --proxy-path "$NETLIFY_MCP_PROXY"
