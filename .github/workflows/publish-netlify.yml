@@ -23,7 +23,7 @@ jobs:
         shell: python
         run: |
           from pathlib import Path
-          import shutil
+          import shutil, re, hashlib, base64
           source = Path.cwd()
           stage = source / 'netlify-publish'
           dist = stage / 'dist'
@@ -34,6 +34,10 @@ jobs:
                   shutil.copy2(file, dist / file.name)
           index = dist / 'index.html'
           index.write_text(index.read_text().replace('https://ecocardio.org/', 'https://ecocardio-yemen.netlify.app/'))
+          inline_scripts = re.findall(r'<script\b[^>]*>(.*?)</script>', index.read_text(), re.S)
+          hashes = ['\'sha256-' + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + '\'' for code in inline_scripts if code.strip()]
+          script_policy = "script-src 'self' " + ' '.join(hashes)
+          (dist / '_headers').write_text('/*\n  Content-Security-Policy: ' + script_policy + '\n')
           (stage / 'netlify.toml').write_text('"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n\n[build]\n  publish = "dist"\n')
           (stage / '.gitignore').write_text('.netlify/\nnode_modules/\n')
       - name: Publish using Netlify's official deployment tool
