@@ -36,7 +36,7 @@ jobs:
           index.write_text(index.read_text().replace('https://ecocardio.org/', 'https://ecocardio-yemen.netlify.app/'))
           inline_scripts = re.findall(r'<script\b[^>]*>(.*?)</script>', index.read_text(), re.S)
           hashes = ['\'sha256-' + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + '\'' for code in inline_scripts if code.strip()]
-          script_policy = "script-src 'self' " + ' '.join(hashes)
+          script_policy = 'script-src https://ecocardio-yemen.netlify.app/assets/js/main.js https://ecocardio-yemen.netlify.app/assets/js/catalog.js ' + ' '.join(hashes)
           (dist / '_headers').write_text('/*\n  Content-Security-Policy: ' + script_policy + '\n')
           (stage / 'netlify.toml').write_text('"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n\n[build]\n  publish = "dist"\n')
           (stage / '.gitignore').write_text('.netlify/\nnode_modules/\n')
